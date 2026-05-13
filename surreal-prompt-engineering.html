@@ -1,0 +1,1225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Surreal Image Prompt Engineering</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=DM+Mono:wght@400;500&family=Crimson+Pro:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0b0a0f;
+    --surface: #13111a;
+    --surface2: #1c1926;
+    --border: rgba(180,160,255,0.12);
+    --border2: rgba(180,160,255,0.22);
+    --purple: #a78bfa;
+    --purple-dim: #6d4fc2;
+    --teal: #34d399;
+    --teal-dim: #065f46;
+    --coral: #fb7185;
+    --amber: #fbbf24;
+    --text: #ede9fe;
+    --text2: #a39cc4;
+    --text3: #6b618f;
+    --mono: 'DM Mono', monospace;
+    --serif: 'Playfair Display', serif;
+    --body: 'Crimson Pro', serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--body);
+    font-size: 17px;
+    line-height: 1.7;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Ambient background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 60% 50% at 20% 20%, rgba(100,60,200,0.12) 0%, transparent 60%),
+      radial-gradient(ellipse 50% 40% at 80% 80%, rgba(52,211,153,0.07) 0%, transparent 60%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container { max-width: 900px; margin: 0 auto; padding: 0 2rem; position: relative; z-index: 1; }
+
+  /* ── HERO ── */
+  .hero {
+    padding: 5rem 0 3rem;
+    text-align: center;
+  }
+  .eyebrow {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--purple);
+    border: 1px solid rgba(167,139,250,0.3);
+    padding: 4px 14px;
+    border-radius: 20px;
+    margin-bottom: 1.5rem;
+    animation: fadeUp 0.6s ease both;
+  }
+  .hero h1 {
+    font-family: var(--serif);
+    font-size: clamp(2.4rem, 6vw, 4rem);
+    font-weight: 700;
+    line-height: 1.1;
+    color: var(--text);
+    margin-bottom: 1rem;
+    animation: fadeUp 0.6s 0.1s ease both;
+  }
+  .hero h1 em { font-style: italic; color: var(--purple); }
+  .hero p {
+    font-size: 1.15rem;
+    color: var(--text2);
+    max-width: 540px;
+    margin: 0 auto 2.5rem;
+    animation: fadeUp 0.6s 0.2s ease both;
+  }
+
+  /* Progress nav */
+  .progress-nav {
+    display: flex;
+    justify-content: center;
+    gap: 0;
+    margin-bottom: 3.5rem;
+    border: 1px solid var(--border2);
+    border-radius: 10px;
+    overflow: hidden;
+    animation: fadeUp 0.6s 0.3s ease both;
+    background: var(--surface);
+  }
+  .nav-btn {
+    flex: 1;
+    padding: 10px 6px;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.05em;
+    color: var(--text3);
+    background: none;
+    border: none;
+    border-right: 1px solid var(--border);
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+  .nav-btn:last-child { border-right: none; }
+  .nav-btn .n { font-size: 9px; opacity: 0.5; }
+  .nav-btn.active { background: rgba(167,139,250,0.12); color: var(--purple); }
+  .nav-btn:hover:not(.active) { background: var(--surface2); color: var(--text2); }
+
+  /* ── SECTIONS ── */
+  .section { display: none; animation: fadeUp 0.4s ease both; }
+  .section.active { display: block; }
+
+  .section-title {
+    font-family: var(--serif);
+    font-size: 1.9rem;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 0.4rem;
+  }
+  .section-desc { font-size: 1rem; color: var(--text2); margin-bottom: 2rem; }
+
+  /* ── FORMULA SECTION ── */
+  .formula-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: 12px;
+    padding: 1.2rem 1.4rem;
+    margin-bottom: 2rem;
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+  .token {
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-weight: 500;
+    cursor: help;
+    transition: transform 0.15s;
+  }
+  .token:hover { transform: translateY(-2px); }
+  .tok-s { background: rgba(167,139,250,0.18); color: #c4b5fd; }
+  .tok-a { background: rgba(52,211,153,0.15); color: #6ee7b7; }
+  .tok-l { background: rgba(251,191,36,0.15); color: #fcd34d; }
+  .tok-m { background: rgba(251,113,133,0.15); color: #fda4af; }
+  .tok-t { background: rgba(96,165,250,0.15); color: #93c5fd; }
+  .tok-d { background: rgba(251,146,60,0.15); color: #fdba74; }
+  .plus { color: var(--text3); }
+
+  .comparison-grid { display: grid; gap: 12px; margin-bottom: 2rem; }
+  .cmp-card {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+  .cmp-card:hover { border-color: var(--border2); }
+  .cmp-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 16px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+  .cmp-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .dot-weak { background: #f87171; }
+  .dot-mid { background: var(--amber); }
+  .dot-strong { background: var(--teal); }
+  .cmp-label { font-family: var(--mono); font-size: 11px; color: var(--text2); }
+  .cmp-body { padding: 14px 16px; background: var(--surface2); }
+  .cmp-body pre { font-family: var(--mono); font-size: 12px; color: var(--text); white-space: pre-wrap; line-height: 1.6; }
+  .cmp-tags { display: flex; flex-wrap: wrap; gap: 5px; padding: 10px 16px; background: var(--surface); border-top: 1px solid var(--border); }
+  .mini-tok { font-family: var(--mono); font-size: 10px; padding: 2px 8px; border-radius: 4px; }
+
+  .tip-box {
+    border-left: 3px solid var(--teal);
+    padding: 10px 16px;
+    background: rgba(52,211,153,0.05);
+    border-radius: 0 8px 8px 0;
+    font-size: 0.95rem;
+    color: var(--text2);
+    margin-bottom: 10px;
+  }
+  .tip-box strong { color: var(--teal); }
+
+  /* ── ATTRIBUTES SECTION ── */
+  .attr-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; margin-bottom: 2rem; }
+  .attr-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 1.2rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+  .attr-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 3px; height: 100%;
+    background: var(--accent, var(--purple));
+    transform: scaleY(0);
+    transition: transform 0.2s;
+    transform-origin: bottom;
+  }
+  .attr-card:hover::before, .attr-card.selected::before { transform: scaleY(1); }
+  .attr-card:hover { border-color: var(--border2); background: var(--surface2); transform: translateY(-2px); }
+  .attr-card.selected { border-color: var(--border2); background: var(--surface2); }
+  .attr-icon { font-size: 1.4rem; margin-bottom: 8px; }
+  .attr-name { font-family: var(--serif); font-size: 1rem; font-weight: 700; color: var(--text); margin-bottom: 4px; }
+  .attr-desc { font-size: 0.85rem; color: var(--text2); line-height: 1.5; margin-bottom: 8px; }
+  .attr-ex { font-family: var(--mono); font-size: 10px; color: var(--text3); padding-top: 8px; border-top: 1px solid var(--border); }
+
+  .attr-detail {
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: 12px;
+    padding: 1.4rem;
+    margin-bottom: 1.5rem;
+    display: none;
+    animation: fadeUp 0.3s ease both;
+  }
+  .attr-detail.visible { display: block; }
+  .attr-detail h3 { font-family: var(--serif); font-size: 1.2rem; margin-bottom: 8px; color: var(--text); }
+  .attr-detail p { font-size: 0.95rem; color: var(--text2); margin-bottom: 10px; }
+  .keyword-list { display: flex; flex-wrap: wrap; gap: 6px; }
+  .kw-chip {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 4px 12px;
+    border-radius: 20px;
+    border: 1px solid var(--border2);
+    color: var(--text2);
+    cursor: pointer;
+    transition: all 0.15s;
+    background: var(--surface2);
+  }
+  .kw-chip:hover { border-color: var(--purple); color: var(--purple); }
+  .kw-chip.picked { background: rgba(167,139,250,0.15); border-color: var(--purple); color: var(--purple); }
+
+  /* ── STYLES SECTION ── */
+  .style-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 1.5rem; }
+  .style-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+  }
+  .style-card:hover { transform: translateY(-3px); border-color: var(--border2); }
+  .style-card.selected { border-color: var(--purple); background: rgba(167,139,250,0.08); }
+  .style-thumb {
+    width: 100%;
+    height: 60px;
+    border-radius: 8px;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.8rem;
+  }
+  .style-name { font-family: var(--serif); font-size: 1rem; font-weight: 700; color: var(--text); margin-bottom: 3px; }
+  .style-kw { font-family: var(--mono); font-size: 10px; color: var(--text3); }
+
+  .intensity-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 1rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 16px;
+  }
+  .intensity-row label { font-family: var(--mono); font-size: 11px; color: var(--text2); white-space: nowrap; }
+  input[type=range] {
+    flex: 1;
+    accent-color: var(--purple);
+    height: 4px;
+  }
+  .intensity-val { font-family: var(--mono); font-size: 13px; font-weight: 500; color: var(--purple); min-width: 24px; text-align: right; }
+  .style-output {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 16px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text2);
+    min-height: 50px;
+    line-height: 1.6;
+    margin-bottom: 1.5rem;
+  }
+
+  /* ── BUILDER SECTION ── */
+  .builder-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; }
+  @media (max-width: 640px) { .builder-layout { grid-template-columns: 1fr; } }
+
+  .builder-fields { display: flex; flex-direction: column; gap: 14px; }
+  .field-group { }
+  .field-label { font-family: var(--mono); font-size: 11px; letter-spacing: 0.05em; color: var(--text3); margin-bottom: 5px; display: flex; align-items: center; gap: 6px; }
+  .field-label span { font-size: 9px; padding: 2px 6px; border-radius: 4px; font-weight: 500; }
+  input[type=text], select, textarea {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: 8px;
+    padding: 9px 12px;
+    color: var(--text);
+    font-family: var(--body);
+    font-size: 15px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  input[type=text]:focus, select:focus, textarea:focus { border-color: var(--purple); }
+  select option { background: #1c1926; }
+  textarea { resize: vertical; min-height: 70px; }
+
+  .builder-output { position: sticky; top: 1.5rem; }
+  .output-label { font-family: var(--mono); font-size: 11px; color: var(--text3); letter-spacing: 0.08em; margin-bottom: 8px; }
+  .output-box {
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: 12px;
+    padding: 16px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text);
+    min-height: 120px;
+    line-height: 1.8;
+    margin-bottom: 12px;
+  }
+  .output-box.populated { border-color: rgba(167,139,250,0.4); }
+  .action-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn {
+    padding: 9px 18px;
+    border-radius: 8px;
+    font-family: var(--mono);
+    font-size: 12px;
+    cursor: pointer;
+    border: 1px solid var(--border2);
+    background: none;
+    color: var(--text2);
+    transition: all 0.2s;
+  }
+  .btn:hover { background: var(--surface2); color: var(--text); }
+  .btn-primary {
+    background: rgba(167,139,250,0.15);
+    border-color: var(--purple-dim);
+    color: var(--purple);
+  }
+  .btn-primary:hover { background: rgba(167,139,250,0.25); }
+  .btn-ghost { color: var(--text3); }
+
+  .prompt-score {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 16px;
+    margin-bottom: 12px;
+  }
+  .score-label { font-family: var(--mono); font-size: 10px; color: var(--text3); margin-bottom: 8px; }
+  .score-bars { display: flex; flex-direction: column; gap: 5px; }
+  .score-row { display: flex; align-items: center; gap: 8px; }
+  .score-name { font-family: var(--mono); font-size: 10px; color: var(--text2); width: 80px; flex-shrink: 0; }
+  .score-track { flex: 1; height: 5px; background: var(--surface2); border-radius: 3px; overflow: hidden; }
+  .score-fill { height: 100%; border-radius: 3px; background: var(--purple); transition: width 0.4s ease; }
+  .score-val { font-family: var(--mono); font-size: 10px; color: var(--text3); width: 24px; text-align: right; }
+
+  /* ── EXERCISES SECTION ── */
+  .exercises { display: flex; flex-direction: column; gap: 1.5rem; }
+  .exercise-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 1.4rem;
+    transition: border-color 0.2s;
+  }
+  .exercise-card:hover { border-color: var(--border2); }
+  .ex-num { font-family: var(--mono); font-size: 10px; color: var(--purple); letter-spacing: 0.1em; margin-bottom: 6px; }
+  .ex-title { font-family: var(--serif); font-size: 1.15rem; font-weight: 700; color: var(--text); margin-bottom: 6px; }
+  .ex-desc { font-size: 0.9rem; color: var(--text2); margin-bottom: 12px; line-height: 1.6; }
+  .ex-example {
+    background: var(--surface2);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text3);
+    margin-bottom: 12px;
+    border-left: 3px solid var(--purple-dim);
+  }
+  .ex-input-area {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 12px;
+    resize: vertical;
+    min-height: 70px;
+    outline: none;
+    transition: border-color 0.2s;
+    margin-bottom: 8px;
+    display: block;
+    width: 100%;
+  }
+  .ex-input-area:focus { border-color: var(--purple); }
+  .ex-feedback {
+    background: rgba(52,211,153,0.06);
+    border-left: 3px solid var(--teal);
+    border-radius: 0 8px 8px 0;
+    padding: 10px 14px;
+    font-size: 0.9rem;
+    color: var(--text2);
+    display: none;
+    margin-top: 8px;
+    line-height: 1.6;
+  }
+  .ex-feedback.show { display: block; animation: fadeUp 0.3s ease both; }
+
+  /* ── CHECKLIST SECTION ── */
+  .checklist { display: flex; flex-direction: column; gap: 8px; margin-bottom: 2rem; }
+  .check-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 16px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .check-item:hover { border-color: var(--border2); }
+  .check-item.checked { border-color: rgba(52,211,153,0.3); background: rgba(52,211,153,0.04); }
+  .check-box {
+    width: 18px;
+    height: 18px;
+    border: 1.5px solid var(--text3);
+    border-radius: 4px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+    margin-top: 2px;
+  }
+  .check-item.checked .check-box { background: var(--teal); border-color: var(--teal); }
+  .check-icon { font-size: 11px; color: white; display: none; }
+  .check-item.checked .check-icon { display: block; }
+  .check-text { font-size: 0.95rem; color: var(--text2); line-height: 1.5; }
+  .check-item.checked .check-text { color: var(--text3); text-decoration: line-through; }
+  .check-score-display {
+    text-align: center;
+    padding: 1.5rem;
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: 14px;
+    margin-top: 1rem;
+  }
+  .check-score-num { font-family: var(--serif); font-size: 3rem; font-weight: 700; color: var(--purple); }
+  .check-score-label { font-family: var(--mono); font-size: 11px; color: var(--text3); margin-top: 4px; }
+  .check-score-msg { font-size: 0.95rem; color: var(--text2); margin-top: 8px; }
+
+  /* Animations */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Copy toast */
+  .toast {
+    position: fixed;
+    bottom: 2rem;
+    right: 2rem;
+    background: var(--teal);
+    color: #065f46;
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 10px 18px;
+    border-radius: 8px;
+    opacity: 0;
+    transform: translateY(10px);
+    transition: all 0.3s;
+    pointer-events: none;
+    z-index: 999;
+    font-weight: 500;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  hr.divider { border: none; border-top: 1px solid var(--border); margin: 2rem 0; }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+  <!-- HERO -->
+  <div class="hero">
+    <div class="eyebrow">Prompt Engineering</div>
+    <h1>Crafting <em>Surreal</em> Images</h1>
+    <p>Master the art of building prompts to control AI image generation — from subject to atmosphere, style to technique.</p>
+
+    <nav class="progress-nav">
+      <button class="nav-btn active" onclick="goSection('formula')">
+        <span class="n">01</span>Formula
+      </button>
+      <button class="nav-btn" onclick="goSection('attributes')">
+        <span class="n">02</span>Attributes
+      </button>
+      <button class="nav-btn" onclick="goSection('styles')">
+        <span class="n">03</span>Styles
+      </button>
+      <button class="nav-btn" onclick="goSection('builder')">
+        <span class="n">04</span>Builder
+      </button>
+      <button class="nav-btn" onclick="goSection('exercises')">
+        <span class="n">05</span>Exercises
+      </button>
+      <button class="nav-btn" onclick="goSection('checklist')">
+        <span class="n">06</span>Checklist
+      </button>
+    </nav>
+  </div>
+
+  <!-- SECTION 1: FORMULA -->
+  <div class="section active" id="sec-formula">
+    <h2 class="section-title">The Core Formula</h2>
+    <p class="section-desc">Every effective image prompt follows a six-part structure. Each element is a command — the more specific, the more control.</p>
+
+    <div class="formula-strip">
+      <span class="token tok-s" title="Subject & Action">[Subject]</span>
+      <span class="plus">+</span>
+      <span class="token tok-a" title="Art Style">[Style]</span>
+      <span class="plus">+</span>
+      <span class="token tok-l" title="Lighting">[Lighting]</span>
+      <span class="plus">+</span>
+      <span class="token tok-m" title="Mood & Atmosphere">[Mood]</span>
+      <span class="plus">+</span>
+      <span class="token tok-t" title="Technical Details">[Technique]</span>
+      <span class="plus">+</span>
+      <span class="token tok-d" title="Fine Details">[Details]</span>
+    </div>
+
+    <div class="comparison-grid">
+      <div class="cmp-card">
+        <div class="cmp-header">
+          <div class="cmp-dot dot-weak"></div>
+          <span class="cmp-label">Weak — Too vague, no control</span>
+        </div>
+        <div class="cmp-body"><pre>a woman in a forest</pre></div>
+      </div>
+
+      <div class="cmp-card">
+        <div class="cmp-header">
+          <div class="cmp-dot dot-mid"></div>
+          <span class="cmp-label">Medium — Directional but incomplete</span>
+        </div>
+        <div class="cmp-body"><pre>a surreal woman floating in a misty forest, dreamlike, digital art</pre></div>
+      </div>
+
+      <div class="cmp-card">
+        <div class="cmp-header">
+          <div class="cmp-dot dot-strong"></div>
+          <span class="cmp-label">Strong — Full attributes, high control</span>
+        </div>
+        <div class="cmp-body"><pre>A translucent woman dissolving into golden moths, floating in an ancient misty forest at dusk, bioluminescent flowers on the ground, hyperrealistic digital painting, Rembrandt lighting, cinematic depth of field, 8K, moody and ethereal atmosphere, volumetric fog, inspired by Alphonse Mucha</pre></div>
+        <div class="cmp-tags">
+          <span class="mini-tok tok-s">subject</span>
+          <span class="mini-tok tok-a">Mucha · hyperrealistic</span>
+          <span class="mini-tok tok-l">Rembrandt · dusk</span>
+          <span class="mini-tok tok-m">moody · ethereal</span>
+          <span class="mini-tok tok-t">8K · cinematic DOF</span>
+          <span class="mini-tok tok-d">bioluminescent · volumetric fog</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="tip-box">
+      <strong>Golden Rule:</strong> Think like a director or painter, not a reader. Every word should specify something visual — don't describe what you want to feel, describe what you want to see.
+    </div>
+    <div class="tip-box" style="border-color: var(--amber); background: rgba(251,191,36,0.05);">
+      <strong style="color:var(--amber);">Surreal Tip:</strong> The "impossible detail" is your most powerful tool. What is physically wrong with the scene? What material is used instead of the expected one?
+    </div>
+  </div>
+
+  <!-- SECTION 2: ATTRIBUTES -->
+  <div class="section" id="sec-attributes">
+    <h2 class="section-title">Image Attributes</h2>
+    <p class="section-desc">Click any attribute to explore keywords you can use. Click keywords to add them to your collection.</p>
+
+    <div class="attr-grid">
+      <div class="attr-card" style="--accent:#a78bfa" onclick="showAttr('subject')">
+        <div class="attr-icon">🎭</div>
+        <div class="attr-name">Subject & Action</div>
+        <div class="attr-desc">The main object or character and what they're doing.</div>
+        <div class="attr-ex">a clockwork fox leaping through stained glass</div>
+      </div>
+      <div class="attr-card" style="--accent:#34d399" onclick="showAttr('style')">
+        <div class="attr-icon">🖌️</div>
+        <div class="attr-name">Art Style</div>
+        <div class="attr-desc">Reference artists, movements, or aesthetic schools.</div>
+        <div class="attr-ex">in the style of Salvador Dalí, Art Nouveau</div>
+      </div>
+      <div class="attr-card" style="--accent:#fbbf24" onclick="showAttr('lighting')">
+        <div class="attr-icon">💡</div>
+        <div class="attr-name">Lighting</div>
+        <div class="attr-desc">Light source, direction, quality, and color temperature.</div>
+        <div class="attr-ex">Rembrandt lighting, bioluminescent glow</div>
+      </div>
+      <div class="attr-card" style="--accent:#fb7185" onclick="showAttr('mood')">
+        <div class="attr-icon">🌫️</div>
+        <div class="attr-name">Mood & Atmosphere</div>
+        <div class="attr-desc">The emotional tone and overall feeling of the image.</div>
+        <div class="attr-ex">melancholic, ominous, whimsical, uncanny</div>
+      </div>
+      <div class="attr-card" style="--accent:#60a5fa" onclick="showAttr('technique')">
+        <div class="attr-icon">📷</div>
+        <div class="attr-name">Technique & Quality</div>
+        <div class="attr-desc">Camera settings, resolution, render engine.</div>
+        <div class="attr-ex">f/1.8 bokeh, 8K, cinematic DOF, octane render</div>
+      </div>
+      <div class="attr-card" style="--accent:#fb923c" onclick="showAttr('surreal')">
+        <div class="attr-icon">✨</div>
+        <div class="attr-name">Surreal Elements</div>
+        <div class="attr-desc">Unexpected combinations, impossible physics, visual metaphors.</div>
+        <div class="attr-ex">melting clocks, body made of flowers</div>
+      </div>
+    </div>
+
+    <div class="attr-detail" id="detail-subject">
+      <h3>Subject & Action Keywords</h3>
+      <p>Describe the main entity and its state. Be specific about body language, material, and transformation.</p>
+      <div class="keyword-list">
+        <span class="kw-chip" onclick="pickKw(this)">translucent figure</span>
+        <span class="kw-chip" onclick="pickKw(this)">dissolving into light</span>
+        <span class="kw-chip" onclick="pickKw(this)">made of smoke</span>
+        <span class="kw-chip" onclick="pickKw(this)">clockwork anatomy</span>
+        <span class="kw-chip" onclick="pickKw(this)">levitating</span>
+        <span class="kw-chip" onclick="pickKw(this)">fragmenting into birds</span>
+        <span class="kw-chip" onclick="pickKw(this)">petrified mid-movement</span>
+        <span class="kw-chip" onclick="pickKw(this)">giant compared to landscape</span>
+        <span class="kw-chip" onclick="pickKw(this)">composed of flowers</span>
+        <span class="kw-chip" onclick="pickKw(this)">half-human half-tree</span>
+        <span class="kw-chip" onclick="pickKw(this)">cast in amber</span>
+      </div>
+    </div>
+    <div class="attr-detail" id="detail-style">
+      <h3>Art Style Keywords</h3>
+      <p>Reference specific artists, movements, or media. Combining two styles creates hybrid aesthetics.</p>
+      <div class="keyword-list">
+        <span class="kw-chip" onclick="pickKw(this)">inspired by Salvador Dalí</span>
+        <span class="kw-chip" onclick="pickKw(this)">in the style of Alphonse Mucha</span>
+        <span class="kw-chip" onclick="pickKw(this)">Art Nouveau</span>
+        <span class="kw-chip" onclick="pickKw(this)">dark fantasy digital art</span>
+        <span class="kw-chip" onclick="pickKw(this)">watercolor illustration</span>
+        <span class="kw-chip" onclick="pickKw(this)">oil painting on canvas</span>
+        <span class="kw-chip" onclick="pickKw(this)">Ukiyo-e woodblock</span>
+        <span class="kw-chip" onclick="pickKw(this)">biopunk aesthetic</span>
+        <span class="kw-chip" onclick="pickKw(this)">retrofuturism</span>
+        <span class="kw-chip" onclick="pickKw(this)">by Greg Rutkowski</span>
+        <span class="kw-chip" onclick="pickKw(this)">H.R. Giger inspired</span>
+        <span class="kw-chip" onclick="pickKw(this)">hyperrealistic digital painting</span>
+      </div>
+    </div>
+    <div class="attr-detail" id="detail-lighting">
+      <h3>Lighting Keywords</h3>
+      <p>Light transforms mood completely. Specify source, direction, and quality.</p>
+      <div class="keyword-list">
+        <span class="kw-chip" onclick="pickKw(this)">Rembrandt lighting</span>
+        <span class="kw-chip" onclick="pickKw(this)">golden hour</span>
+        <span class="kw-chip" onclick="pickKw(this)">bioluminescent glow</span>
+        <span class="kw-chip" onclick="pickKw(this)">neon rim light</span>
+        <span class="kw-chip" onclick="pickKw(this)">soft diffused moonlight</span>
+        <span class="kw-chip" onclick="pickKw(this)">volumetric god rays</span>
+        <span class="kw-chip" onclick="pickKw(this)">dramatic chiaroscuro</span>
+        <span class="kw-chip" onclick="pickKw(this)">underwater caustics</span>
+        <span class="kw-chip" onclick="pickKw(this)">aurora borealis light</span>
+        <span class="kw-chip" onclick="pickKw(this)">candlelight glow</span>
+        <span class="kw-chip" onclick="pickKw(this)">backlit silhouette</span>
+      </div>
+    </div>
+    <div class="attr-detail" id="detail-mood">
+      <h3>Mood & Atmosphere Keywords</h3>
+      <p>These set the emotional register. Stack two or three for nuanced tone.</p>
+      <div class="keyword-list">
+        <span class="kw-chip" onclick="pickKw(this)">melancholic</span>
+        <span class="kw-chip" onclick="pickKw(this)">ethereal</span>
+        <span class="kw-chip" onclick="pickKw(this)">ominous</span>
+        <span class="kw-chip" onclick="pickKw(this)">whimsical</span>
+        <span class="kw-chip" onclick="pickKw(this)">serene</span>
+        <span class="kw-chip" onclick="pickKw(this)">uncanny</span>
+        <span class="kw-chip" onclick="pickKw(this)">haunting</span>
+        <span class="kw-chip" onclick="pickKw(this)">transcendent</span>
+        <span class="kw-chip" onclick="pickKw(this)">chaotic energy</span>
+        <span class="kw-chip" onclick="pickKw(this)">liminal atmosphere</span>
+        <span class="kw-chip" onclick="pickKw(this)">dreamlike haze</span>
+        <span class="kw-chip" onclick="pickKw(this)">quiet apocalypse</span>
+      </div>
+    </div>
+    <div class="attr-detail" id="detail-technique">
+      <h3>Technique & Quality Keywords</h3>
+      <p>These signal the render engine and visual fidelity to the model.</p>
+      <div class="keyword-list">
+        <span class="kw-chip" onclick="pickKw(this)">8K ultra-detailed</span>
+        <span class="kw-chip" onclick="pickKw(this)">cinematic depth of field</span>
+        <span class="kw-chip" onclick="pickKw(this)">octane render</span>
+        <span class="kw-chip" onclick="pickKw(this)">f/1.8 bokeh</span>
+        <span class="kw-chip" onclick="pickKw(this)">shot on Hasselblad</span>
+        <span class="kw-chip" onclick="pickKw(this)">35mm film grain</span>
+        <span class="kw-chip" onclick="pickKw(this)">tilt-shift photography</span>
+        <span class="kw-chip" onclick="pickKw(this)">unreal engine render</span>
+        <span class="kw-chip" onclick="pickKw(this)">painterly texture</span>
+        <span class="kw-chip" onclick="pickKw(this)">visible brushstrokes</span>
+      </div>
+    </div>
+    <div class="attr-detail" id="detail-surreal">
+      <h3>Surreal Element Keywords</h3>
+      <p>The impossible detail is what makes an image surreal. Choose something that defies physics, material, or scale.</p>
+      <div class="keyword-list">
+        <span class="kw-chip" onclick="pickKw(this)">melting clocks</span>
+        <span class="kw-chip" onclick="pickKw(this)">inverted gravity</span>
+        <span class="kw-chip" onclick="pickKw(this)">sky reflected in ground</span>
+        <span class="kw-chip" onclick="pickKw(this)">body made of flowers</span>
+        <span class="kw-chip" onclick="pickKw(this)">infinite staircase</span>
+        <span class="kw-chip" onclick="pickKw(this)">door opening to void</span>
+        <span class="kw-chip" onclick="pickKw(this)">rain falling upward</span>
+        <span class="kw-chip" onclick="pickKw(this)">floating islands</span>
+        <span class="kw-chip" onclick="pickKw(this)">painting within a painting</span>
+        <span class="kw-chip" onclick="pickKw(this)">impossible architecture</span>
+        <span class="kw-chip" onclick="pickKw(this)">figure casting wrong shadow</span>
+      </div>
+    </div>
+
+    <div id="picked-container" style="display:none; margin-top:1rem;">
+      <div class="output-label">YOUR PICKED KEYWORDS</div>
+      <div class="output-box" id="picked-box" style="min-height:60px;"></div>
+      <div class="action-row">
+        <button class="btn btn-primary" onclick="copyPicked()">Copy keywords</button>
+        <button class="btn btn-ghost" onclick="clearPicked()">Clear</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION 3: STYLES -->
+  <div class="section" id="sec-styles">
+    <h2 class="section-title">Artistic Styles</h2>
+    <p class="section-desc">Each style brings a distinct visual language. Select one to see its keywords, then adjust intensity.</p>
+
+    <div class="style-grid">
+      <div class="style-card" onclick="pickStyle(this, 'surreal')">
+        <div class="style-thumb" style="background:linear-gradient(135deg,#1a0a2e,#3d1a78)">🌀</div>
+        <div class="style-name">Surrealism</div>
+        <div class="style-kw">Dalí · Magritte · dreamlike</div>
+      </div>
+      <div class="style-card" onclick="pickStyle(this, 'darkfantasy')">
+        <div class="style-thumb" style="background:linear-gradient(135deg,#0a0a0a,#1a0505)">🗡️</div>
+        <div class="style-name">Dark Fantasy</div>
+        <div class="style-kw">gothic · hyper-detailed · cinematic</div>
+      </div>
+      <div class="style-card" onclick="pickStyle(this, 'nouveau')">
+        <div class="style-thumb" style="background:linear-gradient(135deg,#1a1200,#3d2d00)">🌸</div>
+        <div class="style-name">Art Nouveau</div>
+        <div class="style-kw">Mucha · floral · ornate</div>
+      </div>
+      <div class="style-card" onclick="pickStyle(this, 'biopunk')">
+        <div class="style-thumb" style="background:linear-gradient(135deg,#001a0a,#003d1a)">🧬</div>
+        <div class="style-name">Biopunk</div>
+        <div class="style-kw">organic · neon · flesh-metal</div>
+      </div>
+      <div class="style-card" onclick="pickStyle(this, 'watercolor')">
+        <div class="style-thumb" style="background:linear-gradient(135deg,#0a1a2e,#1a2e4d)">🌊</div>
+        <div class="style-name">Dreamlike Watercolor</div>
+        <div class="style-kw">translucent · soft · foggy</div>
+      </div>
+      <div class="style-card" onclick="pickStyle(this, 'retro')">
+        <div class="style-thumb" style="background:linear-gradient(135deg,#1a0a00,#3d2200)">🚀</div>
+        <div class="style-name">Retrofuturism</div>
+        <div class="style-kw">70s sci-fi · chrome · analog</div>
+      </div>
+    </div>
+
+    <div class="intensity-row">
+      <label>Subtle</label>
+      <input type="range" min="1" max="5" value="3" id="style-int" oninput="updateIntensity(this.value)">
+      <label>Extreme</label>
+      <span class="intensity-val" id="int-val">3</span>
+    </div>
+
+    <div class="output-label">STYLE KEYWORDS</div>
+    <div class="style-output" id="style-out">Select a style above to see the keywords...</div>
+
+    <button class="btn btn-primary" onclick="copyStyleOut()">Copy style keywords</button>
+  </div>
+
+  <!-- SECTION 4: BUILDER -->
+  <div class="section" id="sec-builder">
+    <h2 class="section-title">Prompt Builder</h2>
+    <p class="section-desc">Fill in the fields to construct a complete prompt. Your score updates as you build.</p>
+
+    <div class="builder-layout">
+      <div class="builder-fields">
+        <div class="field-group">
+          <div class="field-label"><span class="tok-s" style="border-radius:4px;font-size:9px;padding:2px 6px;">SUBJECT</span> Main subject & action</div>
+          <input type="text" id="f-subject" placeholder="e.g. a translucent woman dissolving into golden moths" oninput="buildPrompt()">
+        </div>
+        <div class="field-group">
+          <div class="field-label"><span class="tok-a" style="border-radius:4px;font-size:9px;padding:2px 6px;">STYLE</span> Art style</div>
+          <select id="f-style" onchange="buildPrompt()">
+            <option value="">— choose —</option>
+            <option value="surrealist painting, inspired by Salvador Dalí">Surrealism (Dalí)</option>
+            <option value="dark fantasy digital art, by Greg Rutkowski">Dark Fantasy</option>
+            <option value="Art Nouveau illustration, by Alphonse Mucha">Art Nouveau (Mucha)</option>
+            <option value="ethereal watercolor, dreamlike washes">Dreamlike Watercolor</option>
+            <option value="retrofuturism, 1970s sci-fi aesthetic">Retrofuturism</option>
+            <option value="biopunk, organic machinery fusion">Biopunk</option>
+            <option value="hyperrealistic digital painting">Hyperrealistic Digital</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <div class="field-label"><span class="tok-l" style="border-radius:4px;font-size:9px;padding:2px 6px;">LIGHT</span> Lighting</div>
+          <select id="f-light" onchange="buildPrompt()">
+            <option value="">— choose —</option>
+            <option value="golden hour lighting">Golden Hour</option>
+            <option value="Rembrandt lighting, dramatic shadows">Rembrandt</option>
+            <option value="bioluminescent glow">Bioluminescent</option>
+            <option value="neon rim light">Neon Rim</option>
+            <option value="soft diffused moonlight">Moonlight</option>
+            <option value="volumetric god rays through fog">God Rays</option>
+            <option value="dramatic chiaroscuro">Chiaroscuro</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <div class="field-label"><span class="tok-m" style="border-radius:4px;font-size:9px;padding:2px 6px;">MOOD</span> Mood & atmosphere</div>
+          <select id="f-mood" onchange="buildPrompt()">
+            <option value="">— choose —</option>
+            <option value="melancholic and introspective">Melancholic</option>
+            <option value="whimsical and playful">Whimsical</option>
+            <option value="ominous and mysterious">Ominous</option>
+            <option value="ethereal and transcendent">Ethereal</option>
+            <option value="chaotic surreal energy">Chaotic Surreal</option>
+            <option value="liminal and uncanny">Liminal / Uncanny</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <div class="field-label"><span class="tok-t" style="border-radius:4px;font-size:9px;padding:2px 6px;">TECHNIQUE</span> Technical details</div>
+          <select id="f-tech" onchange="buildPrompt()">
+            <option value="">— choose —</option>
+            <option value="8K ultra-detailed, cinematic depth of field">8K + Cinematic DOF</option>
+            <option value="hyperrealistic, octane render">Hyperrealistic Octane</option>
+            <option value="painterly texture, visible brushstrokes">Painterly</option>
+            <option value="35mm film grain, analog photography">Film Grain Analog</option>
+            <option value="tilt-shift photography">Tilt-Shift</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <div class="field-label"><span class="tok-d" style="border-radius:4px;font-size:9px;padding:2px 6px;">SURREAL</span> Impossible element</div>
+          <input type="text" id="f-surreal" placeholder="e.g. bioluminescent flowers, volumetric fog" oninput="buildPrompt()">
+        </div>
+      </div>
+
+      <div class="builder-output">
+        <div class="output-label">PROMPT STRENGTH</div>
+        <div class="prompt-score">
+          <div class="score-label">ATTRIBUTE COVERAGE</div>
+          <div class="score-bars">
+            <div class="score-row">
+              <div class="score-name">Subject</div>
+              <div class="score-track"><div class="score-fill" id="sc-subject" style="width:0%;background:#a78bfa"></div></div>
+              <div class="score-val" id="sv-subject">0%</div>
+            </div>
+            <div class="score-row">
+              <div class="score-name">Style</div>
+              <div class="score-track"><div class="score-fill" id="sc-style" style="width:0%;background:#34d399"></div></div>
+              <div class="score-val" id="sv-style">0%</div>
+            </div>
+            <div class="score-row">
+              <div class="score-name">Lighting</div>
+              <div class="score-track"><div class="score-fill" id="sc-light" style="width:0%;background:#fbbf24"></div></div>
+              <div class="score-val" id="sv-light">0%</div>
+            </div>
+            <div class="score-row">
+              <div class="score-name">Mood</div>
+              <div class="score-track"><div class="score-fill" id="sc-mood" style="width:0%;background:#fb7185"></div></div>
+              <div class="score-val" id="sv-mood">0%</div>
+            </div>
+            <div class="score-row">
+              <div class="score-name">Technique</div>
+              <div class="score-track"><div class="score-fill" id="sc-tech" style="width:0%;background:#60a5fa"></div></div>
+              <div class="score-val" id="sv-tech">0%</div>
+            </div>
+            <div class="score-row">
+              <div class="score-name">Surreal</div>
+              <div class="score-track"><div class="score-fill" id="sc-surreal" style="width:0%;background:#fb923c"></div></div>
+              <div class="score-val" id="sv-surreal">0%</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="output-label">GENERATED PROMPT</div>
+        <div class="output-box" id="built-prompt">Fill in the fields to build your prompt...</div>
+
+        <div class="action-row">
+          <button class="btn btn-primary" onclick="copyBuilt()">Copy prompt</button>
+          <button class="btn btn-ghost" onclick="clearBuilder()">Clear all</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION 5: EXERCISES -->
+  <div class="section" id="sec-exercises">
+    <h2 class="section-title">Practice Exercises</h2>
+    <p class="section-desc">Write your own prompts for each challenge. Click "Check" to get instant feedback tips.</p>
+
+    <div class="exercises">
+      <div class="exercise-card">
+        <div class="ex-num">EXERCISE 01</div>
+        <div class="ex-title">The Upgrade Challenge</div>
+        <div class="ex-desc">Start with a 5-word prompt, then expand it by adding one attribute at a time. Write the strongest version you can with all 6 components.</div>
+        <div class="ex-example">Start: "a bird in a tree" → Add style → Add lighting → Add mood → Add technique → Add surreal element</div>
+        <textarea class="ex-input-area" id="ex1" placeholder="Write your fully upgraded prompt here..."></textarea>
+        <button class="btn" onclick="checkEx(1)">Check prompt →</button>
+        <div class="ex-feedback" id="fb1">
+          <strong style="color:var(--teal);">Tips:</strong> Check if you named a specific artist or art movement. Does it have a light source? Is there one element that's physically impossible? Great surreal prompts usually have at least one transformation (dissolving, growing, becoming) happening to the subject.
+        </div>
+      </div>
+
+      <div class="exercise-card">
+        <div class="ex-num">EXERCISE 02</div>
+        <div class="ex-title">The Paradox Combination</div>
+        <div class="ex-desc">Create a prompt that combines two completely opposite concepts — ancient and futuristic, fire and ice, vast and microscopic. Then add an art style that amplifies the tension.</div>
+        <div class="ex-example">e.g. "a Roman colosseum overgrown with circuit boards and neon moss, hyperrealistic, golden hour, hauntingly beautiful, 8K"</div>
+        <textarea class="ex-input-area" id="ex2" placeholder="Write your paradox prompt here..."></textarea>
+        <button class="btn" onclick="checkEx(2)">Check prompt →</button>
+        <div class="ex-feedback" id="fb2">
+          <strong style="color:var(--teal);">Tips:</strong> The most effective paradox prompts name both opposites explicitly rather than implying them. Your art style choice should reinforce one side of the tension (e.g., Art Nouveau softens a harsh subject, while dark fantasy amplifies an innocent one). Try adding a single mood word that captures the emotional result of the collision.
+        </div>
+      </div>
+
+      <div class="exercise-card">
+        <div class="ex-num">EXERCISE 03</div>
+        <div class="ex-title">The Material Swap</div>
+        <div class="ex-desc">Pick any everyday object and replace its material with something completely unexpected. The more specific and tactile your material description, the stronger the result.</div>
+        <div class="ex-example">e.g. "a grand piano constructed entirely from frozen smoke and moth wings, perched on a cloud, soft moonlight, photorealistic"</div>
+        <textarea class="ex-input-area" id="ex3" placeholder="Write your material swap prompt here..."></textarea>
+        <button class="btn" onclick="checkEx(3)">Check prompt →</button>
+        <div class="ex-feedback" id="fb3">
+          <strong style="color:var(--teal);">Tips:</strong> Avoid generic materials like "glass" or "gold" — they're overused. Go for unexpected combinations: "compressed starlight", "calcified shadows", "woven storm clouds". Add a setting that creates visual contrast with your material. Light is especially important here — how does your unusual material interact with it?
+        </div>
+      </div>
+
+      <div class="exercise-card">
+        <div class="ex-num">EXERCISE 04</div>
+        <div class="ex-title">Style Transformation</div>
+        <div class="ex-desc">Write one core subject, then create three different versions — one for Surrealism, one for Art Nouveau, one for Biopunk. Notice how the style completely changes the image.</div>
+        <div class="ex-example">Subject: "a woman reading a letter" — Write 3 versions below, labeled by style.</div>
+        <textarea class="ex-input-area" id="ex4" style="min-height:120px;" placeholder="Surrealism version:&#10;&#10;Art Nouveau version:&#10;&#10;Biopunk version:"></textarea>
+        <button class="btn" onclick="checkEx(4)">Check prompt →</button>
+        <div class="ex-feedback" id="fb4">
+          <strong style="color:var(--teal);">Tips:</strong> Each style should change more than just the artist reference — the lighting, color palette, and even the subject's transformation should follow the style's logic. Surrealism makes the letter contain impossible things. Art Nouveau turns her hair into vines. Biopunk fuses her with the paper organically. The style keyword is the seed; let it grow into every other element.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION 6: CHECKLIST -->
+  <div class="section" id="sec-checklist">
+    <h2 class="section-title">Pre-Submit Checklist</h2>
+    <p class="section-desc">Before sending your prompt to an image model, verify each element. Check each item as you confirm it.</p>
+
+    <div class="checklist" id="checklist">
+      <div class="check-item" onclick="toggleCheck(this)">
+        <div class="check-box"><span class="check-icon">✓</span></div>
+        <div class="check-text">Is the subject clearly defined with a specific action or state (not just a noun)?</div>
+      </div>
+      <div class="check-item" onclick="toggleCheck(this)">
+        <div class="check-box"><span class="check-icon">✓</span></div>
+        <div class="check-text">Did you reference a specific artist, art movement, or aesthetic school?</div>
+      </div>
+      <div class="check-item" onclick="toggleCheck(this)">
+        <div class="check-box"><span class="check-icon">✓</span></div>
+        <div class="check-text">Is there a named light source, direction, or quality (not just "well-lit")?</div>
+      </div>
+      <div class="check-item" onclick="toggleCheck(this)">
+        <div class="check-box"><span class="check-icon">✓</span></div>
+        <div class="check-text">Have you specified the mood or atmosphere with at least one descriptor?</div>
+      </div>
+      <div class="check-item" onclick="toggleCheck(this)">
+        <div class="check-box"><span class="check-icon">✓</span></div>
+        <div class="check-text">Are there technical details — resolution, render engine, camera settings?</div>
+      </div>
+      <div class="check-item" onclick="toggleCheck(this)">
+        <div class="check-box"><span class="check-icon">✓</span></div>
+        <div class="check-text">Is there at least one physically impossible or surreal detail?</div>
+      </div>
+      <div class="check-item" onclick="toggleCheck(this)">
+        <div class="check-box"><span class="check-icon">✓</span></div>
+        <div class="check-text">Are all elements working together (style + lighting + mood are consistent)?</div>
+      </div>
+      <div class="check-item" onclick="toggleCheck(this)">
+        <div class="check-box"><span class="check-icon">✓</span></div>
+        <div class="check-text">Is the prompt specific enough that two different people would imagine the same image?</div>
+      </div>
+    </div>
+
+    <div class="check-score-display">
+      <div class="check-score-num" id="check-score">0/8</div>
+      <div class="check-score-label">ELEMENTS VERIFIED</div>
+      <div class="check-score-msg" id="check-msg">Check items above as you verify them.</div>
+    </div>
+  </div>
+
+</div>
+
+<div class="toast" id="toast">Copied to clipboard!</div>
+
+<script>
+  // Navigation
+  function goSection(id) {
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('sec-' + id).classList.add('active');
+    const idx = ['formula','attributes','styles','builder','exercises','checklist'].indexOf(id);
+    document.querySelectorAll('.nav-btn')[idx].classList.add('active');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  // Attribute details
+  let openDetail = null;
+  function showAttr(id) {
+    const all = document.querySelectorAll('.attr-detail');
+    const target = document.getElementById('detail-' + id);
+    if (openDetail === id) {
+      target.classList.remove('visible');
+      openDetail = null;
+      return;
+    }
+    all.forEach(d => d.classList.remove('visible'));
+    target.classList.add('visible');
+    openDetail = id;
+  }
+
+  // Keyword picker
+  let picked = [];
+  function pickKw(el) {
+    const kw = el.textContent;
+    if (el.classList.contains('picked')) {
+      el.classList.remove('picked');
+      picked = picked.filter(k => k !== kw);
+    } else {
+      el.classList.add('picked');
+      picked.push(kw);
+    }
+    const box = document.getElementById('picked-box');
+    const container = document.getElementById('picked-container');
+    if (picked.length === 0) {
+      container.style.display = 'none';
+    } else {
+      container.style.display = 'block';
+      box.textContent = picked.join(', ');
+    }
+  }
+  function copyPicked() {
+    navigator.clipboard.writeText(picked.join(', '));
+    showToast();
+  }
+  function clearPicked() {
+    picked = [];
+    document.querySelectorAll('.kw-chip').forEach(c => c.classList.remove('picked'));
+    document.getElementById('picked-container').style.display = 'none';
+  }
+
+  // Styles
+  const styleData = {
+    surreal: {
+      base: 'surrealist painting, dreamlike atmosphere, impossible landscapes, melting forms',
+      levels: ['with a hint of surrealist influence', 'surrealist painting with dreamlike qualities', 'strongly surrealist, inspired by Salvador Dalí and René Magritte', 'deeply surrealist, impossible dreamscape with melting forms and paradoxical spaces', 'extreme surrealism, pure dreamscape with no physical laws intact, Dalí and Magritte at their most extreme']
+    },
+    darkfantasy: {
+      base: 'dark fantasy digital art, hyper-detailed, gothic, cinematic lighting, by Greg Rutkowski',
+      levels: ['subtle dark fantasy undertones', 'dark fantasy aesthetic, gothic elements', 'dark fantasy digital art, hyper-detailed, by Greg Rutkowski', 'intense dark fantasy, brooding gothic atmosphere, intricate worldbuilding', 'maximalist dark fantasy, overwhelming detail, operatic darkness, inspired by the most extreme Rutkowski and Beksinski']
+    },
+    nouveau: {
+      base: 'Art Nouveau illustration, flowing lines, floral motifs, ornate borders, inspired by Alphonse Mucha',
+      levels: ['Art Nouveau-inspired flourishes', 'Art Nouveau style, flowing organic lines', 'Art Nouveau illustration by Alphonse Mucha, ornate floral motifs', 'fully realized Art Nouveau, intricate borders, lush botanical details, Mucha-perfect composition', 'extreme Art Nouveau maximalism, every inch ornamented, gold leaf and flowing forms, Mucha and Klimt combined']
+    },
+    biopunk: {
+      base: 'biopunk aesthetic, organic machinery, flesh and metal fusion, neon bioluminescence',
+      levels: ['subtle biopunk elements', 'biopunk aesthetic, organic-mechanical fusion', 'biopunk, flesh and metal merging, neon bioluminescence, H.R. Giger influence', 'intense biopunk, full organic-machine integration, visceral textures, vivid neon against dark flesh tones', 'extreme biopunk horror, total fusion of biology and machinery, unsettling and beautiful, maximum Giger influence']
+    },
+    watercolor: {
+      base: 'ethereal watercolor illustration, soft washes, translucent layers, dreamlike fog, delicate ink lines',
+      levels: ['soft watercolor tones', 'watercolor style, delicate washes', 'ethereal watercolor, translucent layers with dreamlike fog', 'deeply ethereal watercolor, multiple translucent washes, ink detail on soft paper texture', 'extreme watercolor dreamscape, dissolving edges, colors bleeding into each other, barely-there forms in fog']
+    },
+    retro: {
+      base: 'retrofuturism, 1970s sci-fi aesthetics, chrome surfaces, analog film grain, vintage NASA style',
+      levels: ['retrofuturist hints', 'retrofuturism, 1970s sci-fi color palette', 'retrofuturism, chrome surfaces, analog grain, vintage NASA aesthetics', 'intense retrofuturism, fully committed 1970s sci-fi, Syd Mead-level chrome and chrome reflections', 'extreme retrofuturist maximalism, every surface chrome and warm-toned, vintage future dystopia, analog perfection']
+    },
+  };
+
+  let selectedStyle = null;
+  function pickStyle(el, id) {
+    document.querySelectorAll('.style-card').forEach(c => c.classList.remove('selected'));
+    el.classList.add('selected');
+    selectedStyle = id;
+    updateIntensity(document.getElementById('style-int').value);
+  }
+  function updateIntensity(val) {
+    document.getElementById('int-val').textContent = val;
+    if (!selectedStyle) return;
+    const levels = styleData[selectedStyle].levels;
+    document.getElementById('style-out').textContent = levels[parseInt(val) - 1];
+  }
+  function copyStyleOut() {
+    const txt = document.getElementById('style-out').textContent;
+    if (txt.includes('Select a style')) return;
+    navigator.clipboard.writeText(txt);
+    showToast();
+  }
+
+  // Builder
+  function buildPrompt() {
+    const fields = {
+      subject: document.getElementById('f-subject').value.trim(),
+      style: document.getElementById('f-style').value,
+      light: document.getElementById('f-light').value,
+      mood: document.getElementById('f-mood').value,
+      tech: document.getElementById('f-tech').value,
+      surreal: document.getElementById('f-surreal').value.trim(),
+    };
+    const ids = ['subject','style','light','mood','tech','surreal'];
+    ids.forEach(id => {
+      const filled = !!fields[id];
+      document.getElementById('sc-' + id).style.width = filled ? '100%' : '0%';
+      document.getElementById('sv-' + id).textContent = filled ? '✓' : '0%';
+    });
+    const parts = [fields.subject, fields.style, fields.light, fields.mood, fields.tech, fields.surreal].filter(Boolean);
+    const box = document.getElementById('built-prompt');
+    if (parts.length === 0) {
+      box.textContent = 'Fill in the fields to build your prompt...';
+      box.classList.remove('populated');
+    } else {
+      box.textContent = parts.join(', ');
+      box.classList.add('populated');
+    }
+  }
+  function copyBuilt() {
+    const txt = document.getElementById('built-prompt').textContent;
+    if (txt.includes('Fill in')) return;
+    navigator.clipboard.writeText(txt);
+    showToast();
+  }
+  function clearBuilder() {
+    ['f-subject','f-surreal'].forEach(id => document.getElementById(id).value = '');
+    ['f-style','f-light','f-mood','f-tech'].forEach(id => document.getElementById(id).selectedIndex = 0);
+    buildPrompt();
+  }
+
+  // Exercises
+  function checkEx(n) {
+    const fb = document.getElementById('fb' + n);
+    fb.classList.add('show');
+  }
+
+  // Checklist
+  function toggleCheck(el) {
+    el.classList.toggle('checked');
+    updateCheckScore();
+  }
+  function updateCheckScore() {
+    const checked = document.querySelectorAll('.check-item.checked').length;
+    const total = document.querySelectorAll('.check-item').length;
+    document.getElementById('check-score').textContent = checked + '/' + total;
+    const msgs = [
+      'Check items above as you verify them.',
+      'Good start — keep verifying each element.',
+      'Making progress — your prompt is getting stronger.',
+      'Halfway there — the core is solid.',
+      'More than half done — looking good.',
+      'Almost complete — a few more verifications.',
+      'Very strong prompt — one last check.',
+      'Excellent — almost perfect.',
+      'Perfect score! Your prompt is ready to submit.'
+    ];
+    document.getElementById('check-msg').textContent = msgs[checked] || msgs[msgs.length - 1];
+  }
+
+  // Toast
+  function showToast() {
+    const t = document.getElementById('toast');
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2000);
+  }
+</script>
+</body>
+</html>
